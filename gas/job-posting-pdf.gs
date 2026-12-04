@@ -1,5 +1,6 @@
 /**
  * 求人原稿PDF保存（GAS）— Airwork レポートと同じプロジェクトに置くファイル
+ * Ver2.0  2026-12-05  掲載ページと同じく「応募画面へ進む」「お気に入り」ボタンを冒頭と末尾に表示（見た目のみ）
  * Ver1.9  2026-12-05  勤務地に地図（Google マップの静止画像＋リンク）を入れる。職場の雰囲気を会社情報・選考の前へ
  * Ver1.8  2026-12-05  職場の雰囲気の目盛りを●○の文字で表示（PDF変換で塗りが消えるため）
  * Ver1.7  2026-12-05  求人ボックスの「職場の雰囲気・仕事のスタイル・活かせる持ち味」を目盛り付きで載せる
@@ -187,6 +188,11 @@ function buildKbxHtml_(k, media, company, job, ver) {
           i + 1 === r.pos ? '<b style="color:#2b5d4f">●</b>' : '<span style="color:#b8c4bf">○</span>').join('')}</td>
         <td style="width:34%;text-align:left;padding:3px 8px;border-bottom:1px solid #e5ebe8">${esc_(r.r)}</td></tr>`).join('')}</table>`).join('')}
     </div>` : '';
+  // 掲載ページと同じボタン（PDF上では見た目だけ。塗りが消えないよう bgcolor 属性も付ける）
+  const btns = `<table style="width:100%;border-collapse:separate;border-spacing:6px 0;margin:12px 0"><tr>
+    <td bgcolor="#ff6a00" style="width:68%;background:#ff6a00;color:#ffffff;text-align:center;font-weight:bold;font-size:12pt;padding:10px;border-radius:6px;border:2px solid #ff6a00">応募画面へ進む</td>
+    <td style="width:32%;text-align:center;font-weight:bold;font-size:11pt;padding:10px;border:2px solid #ff6a00;color:#ff6a00;border-radius:6px">☆ お気に入り</td>
+  </tr></table>`;
   // 職場の雰囲気は、会社情報・選考の前に入れる（掲載ページと同じ順）
   const titles = (k.sections || []).map(s => s.title || '');
   let at = titles.findIndex(t => /企業情報|会社情報|選考|応募/.test(t));
@@ -201,8 +207,10 @@ function buildKbxHtml_(k, media, company, job, ver) {
     <div style="font-size:15pt;font-weight:bold;line-height:1.4;margin:4px 0 8px">${esc_(k.title || job)}</div>
     <div>${tags}</div>
     ${summary}
+    ${btns}
     ${grid}
     ${secs}
+    ${btns}
     <div style="margin-top:16px;color:#777;font-size:8.5pt">株式会社こらぼ</div>
   </body></html>`;
 }
