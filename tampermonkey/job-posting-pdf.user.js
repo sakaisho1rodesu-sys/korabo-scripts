@@ -1,13 +1,15 @@
 // ==UserScript==
 // @name         求人原稿PDF保存
 // @namespace    korabo
-// @version      1.2
+// @version      1.3
 // @updateURL    https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scripts/main/tampermonkey/job-posting-pdf.user.js
 // @downloadURL  https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scripts/main/tampermonkey/job-posting-pdf.user.js
-// @description  Indeed・求人ボックスの原稿画面にボタンを出し、原稿をPDFでDriveに保存。保存後は「フォルダを開く」「PDFを開く」ボタンを表示
+// @description  Indeed・求人ボックス・Airworkの原稿画面にボタンを出し、原稿をPDFでDriveに保存。保存後は「フォルダを開く」「PDFを開く」ボタンを表示
 // @match        https://employers.indeed.com/*
 // @match        https://*.indeed.com/*
 // @match        https://*.kyujinbox.com/*
+// @match        https://ats.rct.airwork.net/job_offers/*
+// @noframes
 // @grant        GM_xmlhttpRequest
 // @grant        GM_getValue
 // @grant        GM_setValue
@@ -19,7 +21,8 @@
 (function () {
   'use strict';
 
-  const MEDIA = location.hostname.includes('kyujinbox') ? 'kyujinbox' : 'indeed';
+  const H = location.hostname;
+  const MEDIA = H.includes('kyujinbox') ? 'kyujinbox' : H.includes('airwork') ? 'Airwork' : 'indeed';
   const JOB_KEYS = ['職種', '求人タイトル', 'タイトル', '仕事タイトル', 'Job title'];
   const CO_KEYS = ['会社名', '企業名', '事業所名', '社名', 'Company'];
 
@@ -153,7 +156,7 @@
   // 入力欄が多い画面（原稿編集・プレビュー）だけにボタンを出す
   function mount() {
     const n = document.querySelectorAll('textarea, input[type="text"], [contenteditable="true"]').length;
-    if (n >= 3 || /job|jobs|posting|kyujin|preview/i.test(location.pathname)) {
+    if (n >= 3 || /job|jobs|posting|kyujin|preview|edit/i.test(location.pathname)) {
       if (!box.isConnected) document.body.appendChild(box);
     } else if (box.isConnected) box.remove();
   }
