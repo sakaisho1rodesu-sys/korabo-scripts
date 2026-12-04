@@ -1,5 +1,6 @@
 /**
  * 求人原稿PDF保存（GAS）— Airwork レポートと同じプロジェクトに置くファイル
+ * Ver1.6  2026-12-04  写真は元の大きさ以上に引き伸ばさない（Airworkの粗さ対策）。冒頭に給与・勤務地・雇用形態の要約を出す
  * Ver1.5  2026-12-04  Airworkも掲載ページ風レイアウトに対応（見出しの中に「項目名｜内容」の表）
  * Ver1.4  2026-12-04  求人ボックスは掲載ページに近いレイアウト（写真・特徴タグ・各項目）で、文字が選べるPDFを作る
  * Ver1.3  2026-12-04  ブラウザで作ったPDF（pdfBase64）が届いたときは、そのまま保存する（求人ボックスの掲載プレビュー）
@@ -116,17 +117,33 @@ function buildHtml_(p, media, company, job, ver) {
 function buildKbxHtml_(k, media, company, job, ver) {
   const date = Utilities.formatDate(new Date(), 'Asia/Tokyo', 'yyyy年M月d日');
   const br = s => esc_(s).replace(/\n/g, '<br>');
-  const photos = (k.photos || []).filter(u => /^data:image\/(jpeg|png);base64,/.test(u));
+  // 写真：{u,w,h} か data URL 文字列。小さい写真は引き伸ばさない
+  const photos = (k.photos || []).map(p => typeof p === 'string' ? { u: p, w: 900 } : p)
+    .filter(p => p && /^data:image\/(jpeg|png);base64,/.test(p.u));
+  const img = (p, maxPx) => `<img src="${p.u}" style="width:100%;max-width:${Math.min(p.w || maxPx, maxPx)}px;border-radius:4px">`;
   let grid = '';
   if (photos.length) {
-    const main = `<img src="${photos[0]}" style="width:100%;border-radius:6px">`;
-    const rest = photos.slice(1);
+    const big = photos[0].w >= 700;
+    const first = big ? `<div style="margin:10px 0;text-align:center">${img(photos[0], 700)}</div>` : '';
+    const rest = big ? photos.slice(1) : photos;
     let cells = '';
     for (let i = 0; i < rest.length; i += 3) {
-      cells += '<tr>' + [0, 1, 2].map(j => `<td style="width:33%;padding:3px">${rest[i + j] ? `<img src="${rest[i + j]}" style="width:100%;border-radius:4px">` : ''}</td>`).join('') + '</tr>';
+      cells += '<tr>' + [0, 1, 2].map(j => `<td style="width:33%;padding:3px;text-align:center;vertical-align:top">${rest[i + j] ? img(rest[i + j], 230) : ''}</td>`).join('') + '</tr>';
     }
-    grid = `<div style="margin:10px 0">${main}</div>` + (cells ? `<table style="width:100%;border-collapse:collapse">${cells}</table>` : '');
+    grid = first + (cells ? `<table style="width:100%;border-collapse:collapse;margin-top:6px">${cells}</table>` : '');
   }
+  // 冒頭の要約（給与・勤務地・雇用形態）
+  const pickLine = names => {
+    for (const s of (k.sections || [])) {
+      if (s.items) { const it = s.items.find(x => names.indexOf(x.label) !== -1); if (it) return it.body.split('\n').filter(Boolean)[0]; }
+      else if (names.indexOf(s.title) !== -1) return String(s.body || '').split('\n').filter(Boolean)[0];
+    }
+    return '';
+  };
+  const sum = [['給与', pickLine(['給与・報酬', '給与'])], ['勤務地', pickLine(['勤務地・交通', '住所'])],
+    ['アクセス', pickLine(['アクセス'])], ['雇用形態', pickLine(['雇用形態'])]].filter(x => x[1]);
+  const summary = sum.length ? `<table style="width:100%;border-collapse:collapse;margin:8px 0;font-size:10pt">` +
+    sum.map(x => `<tr><th style="width:16%;text-align:left;padding:4px 6px;background:#f4f7f6;border:1px solid #dde5e1">${x[0]}</th><td style="padding:4px 6px;border:1px solid #dde5e1;font-weight:bold">${esc_(x[1])}</td></tr>`).join('') + '</table>' : '';
   const tags = (k.tags || []).map(t => `<span style="display:inline-block;border:1px solid #bbb;border-radius:10px;padding:1px 8px;margin:2px 3px 2px 0;font-size:8.5pt;color:#444">${esc_(t)}</span>`).join('');
   const secs = (k.sections || []).map(s => {
     const inner = s.items
@@ -148,6 +165,7 @@ function buildKbxHtml_(k, media, company, job, ver) {
     <div style="font-size:9.5pt;color:#555">${esc_(k.company || '')}</div>
     <div style="font-size:15pt;font-weight:bold;line-height:1.4;margin:4px 0 8px">${esc_(k.title || job)}</div>
     <div>${tags}</div>
+    ${summary}
     ${grid}
     ${secs}
     <div style="margin-top:16px;color:#777;font-size:8.5pt">株式会社こらぼ</div>

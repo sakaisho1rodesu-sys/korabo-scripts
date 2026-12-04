@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         求人原稿PDF保存
 // @namespace    korabo
-// @version      1.6
+// @version      1.7
 // @updateURL    https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scripts/main/tampermonkey/job-posting-pdf.user.js
 // @downloadURL  https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scripts/main/tampermonkey/job-posting-pdf.user.js
 // @description  Indeed・求人ボックス・Airworkの原稿画面にボタンを出し、原稿をPDFでDriveに保存。保存後は「フォルダを開く」「PDFを開く」ボタンを表示
@@ -131,7 +131,7 @@
     const w = Math.min(900, bmp.width), h = Math.round(bmp.height * w / bmp.width);
     const c = document.createElement('canvas'); c.width = w; c.height = h;
     c.getContext('2d').drawImage(bmp, 0, 0, w, h);
-    return c.toDataURL('image/jpeg', 0.82);
+    return { u: c.toDataURL('image/jpeg', 0.9), w, h };
   }
 
   // 求人ボックスの掲載プレビューを開き、タイトル・写真・特徴・各項目を読み取る
@@ -218,7 +218,10 @@
       cur.items.push({ label, body });
     });
     data.sections = data.sections.filter(s => s.items.length);
-    const srcs = [...new Set([...d.querySelectorAll('.hooper-slide img, img')].map(i => i.src).filter(u => /cdn\.arwrk\.net\/images/.test(u)))];
+    // スライドの写真だけ（下に並ぶ小さなサムネイルは除く）。同じ写真は1回だけ
+    const srcs = [...new Set([...d.querySelectorAll('.hooper-slide img')]
+      .filter(i => /cdn\.arwrk\.net\/images/.test(i.src) && (i.naturalWidth || 999) >= 200)
+      .map(i => i.src.split('?')[0]))];
     for (let i = 0; i < srcs.length; i++) {
       status('写真を取り込んでいます（' + (i + 1) + '/' + srcs.length + '）');
       try { data.photos.push(await toDataUrl(srcs[i])); } catch (e) { console.warn('[求人原稿PDF保存] 写真', e); }
