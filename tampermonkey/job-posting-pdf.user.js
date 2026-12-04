@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         求人原稿PDF保存
 // @namespace    korabo
-// @version      2.0
+// @version      2.1
 // @updateURL    https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scripts/main/tampermonkey/job-posting-pdf.user.js
 // @downloadURL  https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scripts/main/tampermonkey/job-posting-pdf.user.js
 // @description  Indeed・求人ボックス・Airworkの原稿画面にボタンを出し、原稿をPDFでDriveに保存。保存後は「フォルダを開く」「PDFを開く」ボタンを表示
@@ -295,7 +295,7 @@
       onload: r => {
         btn.disabled = false; btn.textContent = '📄 原稿をPDFでDrive保存';
         let res; try { res = JSON.parse(r.responseText); } catch (e) { res = { ok: false, error: '応答を読めませんでした（GASのアクセス権が「全員」か確認）' }; }
-        if (!res.ok) { show('⚠ 保存できませんでした<br>' + res.error); return; }
+        if (!res.ok) { show('⚠ 保存できませんでした<br>' + (res.error || res.message || ('HTTP ' + r.status + '：' + String(r.responseText).slice(0, 200)))); return; }
         const link = 'display:block;margin-top:6px;padding:8px 10px;border-radius:6px;text-align:center;text-decoration:none;font-weight:bold;';
         show(`✓ 保存しました<br><span style="font-size:12px">${res.fileName}</span>` +
           `<a href="${res.folderUrl}" target="_blank" rel="noopener" style="${link}background:#2b5d4f;color:#fff">📁 保存先フォルダを開く</a>` +
