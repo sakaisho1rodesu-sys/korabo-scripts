@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         求人原稿PDF保存
 // @namespace    korabo
-// @version      1.5
+// @version      1.6
 // @updateURL    https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scripts/main/tampermonkey/job-posting-pdf.user.js
 // @downloadURL  https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scripts/main/tampermonkey/job-posting-pdf.user.js
 // @description  Indeed・求人ボックス・Airworkの原稿画面にボタンを出し、原稿をPDFでDriveに保存。保存後は「フォルダを開く」「PDFを開く」ボタンを表示
@@ -15,6 +15,7 @@
 // @grant        GM_setValue
 // @grant        GM_setClipboard
 // @connect      script.google.com
+// @connect      cdn.arwrk.net
 // @connect      script.googleusercontent.com
 // ==/UserScript==
 
@@ -119,9 +120,14 @@
   }
 
   // 写真を縮小して data URL にする（PDFに埋め込むため）
+  function gmBlob(url) {
+    return new Promise((ok, ng) => GM_xmlhttpRequest({ method: 'GET', url, responseType: 'blob', onload: r => r.status < 300 ? ok(r.response) : ng(new Error('HTTP ' + r.status)), onerror: ng }));
+  }
   async function toDataUrl(src) {
-    const res = await fetch(src, { credentials: 'include' });
-    const bmp = await createImageBitmap(await res.blob());
+    const blob = new URL(src).origin === location.origin
+      ? await (await fetch(src, { credentials: 'include' })).blob()
+      : await gmBlob(src);
+    const bmp = await createImageBitmap(blob);
     const w = Math.min(900, bmp.width), h = Math.round(bmp.height * w / bmp.width);
     const c = document.createElement('canvas'); c.width = w; c.height = h;
     c.getContext('2d').drawImage(bmp, 0, 0, w, h);
@@ -179,6 +185,47 @@
     return data;
   }
 
+  /* ---------- Airwork：求人編集プレビューから読み取る ---------- */
+  function awDoc() {
+    const f = document.querySelector('iframe[src*="/api/templates/job_offers/"]');
+    try { return f && f.contentDocument && f.contentDocument.querySelector('h1') ? f.contentDocument : null; } catch (e) { return null; }
+  }
+  function awJob(d) {
+    const h = d && d.querySelector('h1');
+    return h ? h.innerText.split(/[／/]/)[0].replace(/^【[^】]*】/, '').trim() : '';
+  }
+  function awCompany(d) {
+    const dt = d && [...d.querySelectorAll('dt')].find(x => x.innerText.trim() === '会社名');
+    return dt && dt.nextElementSibling ? dt.nextElementSibling.innerText.trim() : '';
+  }
+  async function awPreviewData(status) {
+    const d = awDoc();
+    if (!d) return null;
+    const txt = e => (e ? e.innerText : '').replace(/\u00a0/g, ' ').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+    const list = e => e && e.children.length > 1 && [...e.children].every(c => !c.children.length || c.children.length < 3)
+      ? [...e.children].map(txt).filter(Boolean).join('、') : txt(e);
+    const data = { title: txt(d.querySelector('h1')), company: awCompany(d), tags: [], photos: [], sections: [] };
+    let cur = null;
+    d.querySelectorAll('h2.theme-color, h3.title, dt').forEach(h => {
+      if (h.tagName === 'H2') { cur = { title: txt(h), items: [] }; data.sections.push(cur); return; }
+      const label = txt(h);
+      const v = h.nextElementSibling;
+      if (!v) return;
+      if (label === '特徴' && v.classList.contains('tag-group')) { data.tags = [...v.children].map(txt).filter(Boolean); return; }
+      const body = h.tagName === 'DT' ? txt(v) : list(v);
+      if (!body) return;
+      if (!cur) { cur = { title: '', items: [] }; data.sections.push(cur); }
+      cur.items.push({ label, body });
+    });
+    data.sections = data.sections.filter(s => s.items.length);
+    const srcs = [...new Set([...d.querySelectorAll('.hooper-slide img, img')].map(i => i.src).filter(u => /cdn\.arwrk\.net\/images/.test(u)))];
+    for (let i = 0; i < srcs.length; i++) {
+      status('写真を取り込んでいます（' + (i + 1) + '/' + srcs.length + '）');
+      try { data.photos.push(await toDataUrl(srcs[i])); } catch (e) { console.warn('[求人原稿PDF保存] 写真', e); }
+    }
+    return data;
+  }
+
   /* ---------- 画面 ---------- */
   const box = document.createElement('div');
   box.style.cssText = 'position:fixed;right:16px;bottom:16px;z-index:2147483647;font:13px sans-serif;display:flex;flex-direction:column;gap:6px;align-items:flex-end';
@@ -201,18 +248,19 @@
 
     const fields = collect();
     const isKbx = MEDIA === 'kyujinbox' && !!kbxPreviewForm();
-    const job = prompt('職種名（フォルダ名・ファイル名に使います）', (isKbx && inputAfter('求人タイトル（職種）')) || pick(fields, JOB_KEYS));
+    const aw = MEDIA === 'Airwork' ? awDoc() : null;
+    const job = prompt('職種名（フォルダ名・ファイル名に使います）', (isKbx && inputAfter('求人タイトル（職種）')) || (aw && awJob(aw)) || pick(fields, JOB_KEYS));
     if (job === null) return;
     const coKey = 'company_' + location.pathname.split('/').slice(0, 3).join('/');
-    const company = prompt('社名（「御中」は不要）', GM_getValue(coKey, '') || (isKbx && inputAfter('勤務先名')) || pick(fields, CO_KEYS));
+    const company = prompt('社名（「御中」は不要）', GM_getValue(coKey, '') || (isKbx && inputAfter('勤務先名')) || (aw && awCompany(aw)) || pick(fields, CO_KEYS));
     if (company === null) return;
     GM_setValue(coKey, company);
 
     btn.disabled = true; btn.textContent = '保存中…';
     show('PDFを作成しています（10〜30秒ほど）');
     let kbx = null;
-    if (isKbx) {
-      try { kbx = await kbxPreviewData(t => show(t)); }
+    if (isKbx || aw) {
+      try { kbx = isKbx ? await kbxPreviewData(t => show(t)) : await awPreviewData(t => show(t)); }
       catch (e) { console.error('[求人原稿PDF保存]', e); }
       show(kbx ? 'PDFを作成しています…' : 'プレビューを取り込めなかったため、項目一覧の形で保存します');
     }

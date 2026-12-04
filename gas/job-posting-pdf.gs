@@ -1,5 +1,6 @@
 /**
  * 求人原稿PDF保存（GAS）— Airwork レポートと同じプロジェクトに置くファイル
+ * Ver1.5  2026-12-04  Airworkも掲載ページ風レイアウトに対応（見出しの中に「項目名｜内容」の表）
  * Ver1.4  2026-12-04  求人ボックスは掲載ページに近いレイアウト（写真・特徴タグ・各項目）で、文字が選べるPDFを作る
  * Ver1.3  2026-12-04  ブラウザで作ったPDF（pdfBase64）が届いたときは、そのまま保存する（求人ボックスの掲載プレビュー）
  * Ver1.2  2026-12-04  Driveの書き込み許可を取り直す authDrive を追加
@@ -127,11 +128,18 @@ function buildKbxHtml_(k, media, company, job, ver) {
     grid = `<div style="margin:10px 0">${main}</div>` + (cells ? `<table style="width:100%;border-collapse:collapse">${cells}</table>` : '');
   }
   const tags = (k.tags || []).map(t => `<span style="display:inline-block;border:1px solid #bbb;border-radius:10px;padding:1px 8px;margin:2px 3px 2px 0;font-size:8.5pt;color:#444">${esc_(t)}</span>`).join('');
-  const secs = (k.sections || []).map(s => `
-    <div style="margin-top:14px;page-break-inside:auto">
-      <div style="font-size:12pt;font-weight:bold;color:#2b5d4f;border-left:4px solid #2b5d4f;padding-left:8px;margin-bottom:6px">${esc_(s.title)}</div>
-      <div style="font-size:10pt;line-height:1.7">${br(s.body)}</div>
-    </div>`).join('');
+  const secs = (k.sections || []).map(s => {
+    const inner = s.items
+      ? `<table style="width:100%;border-collapse:collapse;font-size:10pt">` + s.items.map(it =>
+          `<tr><th style="width:22%;background:#eef3f1;text-align:left;vertical-align:top;padding:6px;border:1px solid #d5ddd9;font-weight:bold">${esc_(it.label)}</th>` +
+          `<td style="padding:6px;border:1px solid #d5ddd9;vertical-align:top;line-height:1.7">${br(it.body)}</td></tr>`).join('') + `</table>`
+      : `<div style="font-size:10pt;line-height:1.7">${br(s.body || '')}</div>`;
+    return `
+    <div style="margin-top:14px">
+      ${s.title ? `<div style="font-size:12pt;font-weight:bold;color:#2b5d4f;border-left:4px solid #2b5d4f;padding-left:8px;margin-bottom:6px">${esc_(s.title)}</div>` : ''}
+      ${inner}
+    </div>`;
+  }).join('');
   return `<html><head><meta charset="utf-8"></head><body style="font-family:sans-serif;color:#222;margin:0">
     <div style="border-bottom:2px solid #2b5d4f;padding-bottom:6px;margin-bottom:10px">
       <div style="font-size:13pt;font-weight:bold">${esc_(company)} 御中</div>
