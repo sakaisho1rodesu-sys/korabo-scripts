@@ -1,5 +1,6 @@
 /**
  * 求人原稿PDF保存（GAS）— Airwork レポートと同じプロジェクトに置くファイル
+ * Ver1.9  2026-12-05  勤務地に地図（Google マップの静止画像＋リンク）を入れる。職場の雰囲気を会社情報・選考の前へ
  * Ver1.8  2026-12-05  職場の雰囲気の目盛りを●○の文字で表示（PDF変換で塗りが消えるため）
  * Ver1.7  2026-12-05  求人ボックスの「職場の雰囲気・仕事のスタイル・活かせる持ち味」を目盛り付きで載せる
  * Ver1.6  2026-12-04  写真は元の大きさ以上に引き伸ばさない（Airworkの粗さ対策）。冒頭に給与・勤務地・雇用形態の要約を出す
@@ -147,7 +148,22 @@ function buildKbxHtml_(k, media, company, job, ver) {
   const summary = sum.length ? `<table style="width:100%;border-collapse:collapse;margin:8px 0;font-size:10pt">` +
     sum.map(x => `<tr><th style="width:16%;text-align:left;padding:4px 6px;background:#f4f7f6;border:1px solid #dde5e1">${x[0]}</th><td style="padding:4px 6px;border:1px solid #dde5e1;font-weight:bold">${esc_(x[1])}</td></tr>`).join('') + '</table>' : '';
   const tags = (k.tags || []).map(t => `<span style="display:inline-block;border:1px solid #bbb;border-radius:10px;padding:1px 8px;margin:2px 3px 2px 0;font-size:8.5pt;color:#444">${esc_(t)}</span>`).join('');
-  const secs = (k.sections || []).map(s => {
+  // 勤務地の地図（GAS の Maps サービスで静止画像を作る。APIキー不要）
+  const mapHtml = addr => {
+    if (!addr) return '';
+    let img = '';
+    try {
+      const b = Maps.newStaticMap().setSize(640, 300).setLanguage('ja').setZoom(15).addMarker(addr).getBlob();
+      img = `<img src="data:image/png;base64,${Utilities.base64Encode(b.getBytes())}" style="width:100%;max-width:640px;margin-top:8px;border:1px solid #ddd">`;
+    } catch (e) { img = ''; }
+    const url = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(addr);
+    return `${img}<div style="font-size:9pt;margin-top:4px"><a href="${url}" style="color:#2b5d4f">Googleマップで見る：${esc_(addr)}</a></div>`;
+  };
+  const isPlace = s => s.title === '勤務地・交通' || s.title === '勤務地';
+  const addrOf = s => s.items
+    ? ((s.items.find(it => it.label === '住所') || {}).body || '').replace(/〒?\s*\d{3}-?\d{4}\s*/, '').split('\n').filter(Boolean).join('')
+    : String(s.body || '').split('\n').filter(Boolean)[0] || '';
+  const secList = (k.sections || []).map(s => {
     const inner = s.items
       ? `<table style="width:100%;border-collapse:collapse;font-size:10pt">` + s.items.map(it =>
           `<tr><th style="width:22%;background:#eef3f1;text-align:left;vertical-align:top;padding:6px;border:1px solid #d5ddd9;font-weight:bold">${esc_(it.label)}</th>` +
@@ -157,8 +173,9 @@ function buildKbxHtml_(k, media, company, job, ver) {
     <div style="margin-top:14px">
       ${s.title ? `<div style="font-size:12pt;font-weight:bold;color:#2b5d4f;border-left:4px solid #2b5d4f;padding-left:8px;margin-bottom:6px">${esc_(s.title)}</div>` : ''}
       ${inner}
+      ${isPlace(s) ? mapHtml(addrOf(s)) : ''}
     </div>`;
-  }).join('');
+  });
   // 職場の雰囲気など（左の言葉・目盛り・右の言葉）
   const mood = (k.mood || []).length ? `
     <div style="margin-top:14px">
@@ -170,6 +187,11 @@ function buildKbxHtml_(k, media, company, job, ver) {
           i + 1 === r.pos ? '<b style="color:#2b5d4f">●</b>' : '<span style="color:#b8c4bf">○</span>').join('')}</td>
         <td style="width:34%;text-align:left;padding:3px 8px;border-bottom:1px solid #e5ebe8">${esc_(r.r)}</td></tr>`).join('')}</table>`).join('')}
     </div>` : '';
+  // 職場の雰囲気は、会社情報・選考の前に入れる（掲載ページと同じ順）
+  const titles = (k.sections || []).map(s => s.title || '');
+  let at = titles.findIndex(t => /企業情報|会社情報|選考|応募/.test(t));
+  if (at < 0) at = secList.length;
+  const secs = secList.slice(0, at).join('') + mood + secList.slice(at).join('');
   return `<html><head><meta charset="utf-8"></head><body style="font-family:sans-serif;color:#222;margin:0">
     <div style="border-bottom:2px solid #2b5d4f;padding-bottom:6px;margin-bottom:10px">
       <div style="font-size:13pt;font-weight:bold">${esc_(company)} 御中</div>
@@ -181,7 +203,6 @@ function buildKbxHtml_(k, media, company, job, ver) {
     ${summary}
     ${grid}
     ${secs}
-    ${mood}
     <div style="margin-top:16px;color:#777;font-size:8.5pt">株式会社こらぼ</div>
   </body></html>`;
 }
