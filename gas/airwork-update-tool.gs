@@ -1,4 +1,5 @@
 /**
+ * 更新ツール.gs  Ver1.1（2026-12-05）新しい .gs / .html ファイルは追加する（Ver の書かれたものだけ）
  * 更新ツール.gs  Ver1.0（2026-12-04）Airwork レポート＋求人原稿PDF保存 用（藤川案件の 更新ツール.gs Ver1.0 を元に作成）
  *
  * ドライブの「GAS更新_受け渡し_Airwork」フォルダに置かれたファイルを、このプロジェクトに反映し、
@@ -65,6 +66,11 @@ function upd_自動反映() {
       var name = file.getName(), f = byName[name];
       var text = file.getBlob().getDataAsString('UTF-8');
       var ver = (text.match(/Ver\s*([\d.]+)/) || [])[1] || '';
+      if (!f && /\.(gs|html)$/.test(name) && text.length >= 200 && ver) {   // 新しいファイルは追加する
+        var nf = { name: name.replace(/\.(gs|html)$/, ''), type: /\.html$/.test(name) ? 'HTML' : 'SERVER_JS', source: text };
+        files.push(nf); byName[name] = nf;
+        logs.push([name, ver, '反映（新規追加）']); done.push(file); return;
+      }
       var ng = !f ? 'プロジェクトに同じ名前のファイルがありません'
         : f.type === 'JSON' ? 'appsscript.json は自動では反映しません'
         : text.length < 200 ? '中身が短すぎます'
@@ -76,11 +82,11 @@ function upd_自動反映() {
       done.push(file);
     });
 
-    var changed = logs.some(function (l) { return l[2] === '反映'; }), verNo = '';
+    var changed = logs.some(function (l) { return /^反映(（新規追加）)?$/.test(l[2]); }), verNo = '';
     if (changed) {
       updApi_('put', base + '/content', { files: files });
       var desc = '自動反映 ' + Utilities.formatDate(new Date(), 'Asia/Tokyo', 'yyyy/MM/dd HH:mm') + ' ' +
-        logs.filter(function (l) { return l[2] === '反映'; }).map(function (l) { return l[0] + ' Ver' + l[1]; }).join('、');
+        logs.filter(function (l) { return /^反映(（新規追加）)?$/.test(l[2]); }).map(function (l) { return l[0] + ' Ver' + l[1]; }).join('、');
       var v = updApi_('post', base + '/versions', { description: desc.slice(0, 200) });
       verNo = v.versionNumber;
       updApi_('put', base + '/deployments/' + updDeployId_(base), {
