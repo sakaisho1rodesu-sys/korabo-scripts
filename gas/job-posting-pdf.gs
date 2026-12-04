@@ -1,5 +1,6 @@
 /**
  * 求人原稿PDF保存（GAS）— Airwork レポートと同じプロジェクトに置くファイル
+ * Ver1.4  2026-12-04  求人ボックスは掲載ページに近いレイアウト（写真・特徴タグ・各項目）で、文字が選べるPDFを作る
  * Ver1.3  2026-12-04  ブラウザで作ったPDF（pdfBase64）が届いたときは、そのまま保存する（求人ボックスの掲載プレビュー）
  * Ver1.2  2026-12-04  Driveの書き込み許可を取り直す authDrive を追加
  * Ver1.1  2026-12-04  AirworkのGASプロジェクトに同居（受け口は Airwork 側の doPost から savePdf_ を呼ぶ）
@@ -40,7 +41,9 @@ function savePdf_(p) {
     const fileName = `${media}_${job}_${ver === 1 ? 'ver1' : '修正ver' + ver}_${company}御中.pdf`;
 
     let pdf;
-    if (p.pdfBase64) {
+    if (p.kbx) {
+      pdf = Utilities.newBlob(buildKbxHtml_(p.kbx, media, company, job, ver), 'text/html', 'tmp.html').getAs('application/pdf').setName(fileName);
+    } else if (p.pdfBase64) {
       pdf = Utilities.newBlob(Utilities.base64Decode(p.pdfBase64), 'application/pdf', fileName);
     } else {
       const html = buildHtml_(p, media, company, job, ver);
@@ -105,6 +108,41 @@ function buildHtml_(p, media, company, job, ver) {
     </div>
     <table>${rows}</table>
     <div class="foot">株式会社こらぼ</div>
+  </body></html>`;
+}
+
+/** 求人ボックス：掲載ページに寄せたレイアウト（写真・特徴タグ・各項目） */
+function buildKbxHtml_(k, media, company, job, ver) {
+  const date = Utilities.formatDate(new Date(), 'Asia/Tokyo', 'yyyy年M月d日');
+  const br = s => esc_(s).replace(/\n/g, '<br>');
+  const photos = (k.photos || []).filter(u => /^data:image\/(jpeg|png);base64,/.test(u));
+  let grid = '';
+  if (photos.length) {
+    const main = `<img src="${photos[0]}" style="width:100%;border-radius:6px">`;
+    const rest = photos.slice(1);
+    let cells = '';
+    for (let i = 0; i < rest.length; i += 3) {
+      cells += '<tr>' + [0, 1, 2].map(j => `<td style="width:33%;padding:3px">${rest[i + j] ? `<img src="${rest[i + j]}" style="width:100%;border-radius:4px">` : ''}</td>`).join('') + '</tr>';
+    }
+    grid = `<div style="margin:10px 0">${main}</div>` + (cells ? `<table style="width:100%;border-collapse:collapse">${cells}</table>` : '');
+  }
+  const tags = (k.tags || []).map(t => `<span style="display:inline-block;border:1px solid #bbb;border-radius:10px;padding:1px 8px;margin:2px 3px 2px 0;font-size:8.5pt;color:#444">${esc_(t)}</span>`).join('');
+  const secs = (k.sections || []).map(s => `
+    <div style="margin-top:14px;page-break-inside:auto">
+      <div style="font-size:12pt;font-weight:bold;color:#2b5d4f;border-left:4px solid #2b5d4f;padding-left:8px;margin-bottom:6px">${esc_(s.title)}</div>
+      <div style="font-size:10pt;line-height:1.7">${br(s.body)}</div>
+    </div>`).join('');
+  return `<html><head><meta charset="utf-8"></head><body style="font-family:sans-serif;color:#222;margin:0">
+    <div style="border-bottom:2px solid #2b5d4f;padding-bottom:6px;margin-bottom:10px">
+      <div style="font-size:13pt;font-weight:bold">${esc_(company)} 御中</div>
+      <div style="color:#555;font-size:9pt">${esc_(media)} 求人原稿　${ver === 1 ? 'ver1' : '修正ver' + ver}　${date}</div>
+    </div>
+    <div style="font-size:9.5pt;color:#555">${esc_(k.company || '')}</div>
+    <div style="font-size:15pt;font-weight:bold;line-height:1.4;margin:4px 0 8px">${esc_(k.title || job)}</div>
+    <div>${tags}</div>
+    ${grid}
+    ${secs}
+    <div style="margin-top:16px;color:#777;font-size:8.5pt">株式会社こらぼ</div>
   </body></html>`;
 }
 

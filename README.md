@@ -6,7 +6,7 @@ GASのURL・合言葉・フォルダIDはコードに書かず、ブラウザ側
 ## 求人原稿PDF保存
 - `tampermonkey/job-posting-pdf.user.js`（Tampermonkey）
   - Indeed・求人ボックス・Airwork の原稿画面に「PDFでDrive保存」ボタンを出す
-  - 求人ボックスは「PC版プレビュー」をそのままPDFにする（写真入り）
+  - 求人ボックスは掲載プレビューから写真・特徴・各項目を読み取り、掲載ページに近い形のPDFにする（文字が選べる）
   - インストール：Tampermonkeyで下のURLを開く（以後は自動更新）
     https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scripts/main/tampermonkey/job-posting-pdf.user.js
 - `gas/job-posting-pdf.gs`（GAS・控え）

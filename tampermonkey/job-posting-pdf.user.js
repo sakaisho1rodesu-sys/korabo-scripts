@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         求人原稿PDF保存
 // @namespace    korabo
-// @version      1.4
+// @version      1.5
 // @updateURL    https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scripts/main/tampermonkey/job-posting-pdf.user.js
 // @downloadURL  https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scripts/main/tampermonkey/job-posting-pdf.user.js
 // @description  Indeed・求人ボックス・Airworkの原稿画面にボタンを出し、原稿をPDFでDriveに保存。保存後は「フォルダを開く」「PDFを開く」ボタンを表示
@@ -10,8 +10,6 @@
 // @match        https://*.kyujinbox.com/*
 // @match        https://ats.rct.airwork.net/job_offers/*
 // @noframes
-// @require      https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js
-// @require      https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js
 // @grant        GM_xmlhttpRequest
 // @grant        GM_getValue
 // @grant        GM_setValue
@@ -120,13 +118,24 @@
     return [...document.forms].find(f => /preview-pc/.test(f.action));
   }
 
-  async function kbxPreviewPdf(status) {
+  // 写真を縮小して data URL にする（PDFに埋め込むため）
+  async function toDataUrl(src) {
+    const res = await fetch(src, { credentials: 'include' });
+    const bmp = await createImageBitmap(await res.blob());
+    const w = Math.min(900, bmp.width), h = Math.round(bmp.height * w / bmp.width);
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    c.getContext('2d').drawImage(bmp, 0, 0, w, h);
+    return c.toDataURL('image/jpeg', 0.82);
+  }
+
+  // 求人ボックスの掲載プレビューを開き、タイトル・写真・特徴・各項目を読み取る
+  async function kbxPreviewData(status) {
     const pf = kbxPreviewForm();
     const pbtn = document.querySelector('.p-preview__pc');
     if (!pf || !pbtn) return null;
     const ifr = document.createElement('iframe');
     ifr.name = 'korabo_pdf_' + Date.now();
-    ifr.style.cssText = 'position:fixed;left:-12000px;top:0;width:1100px;height:1400px;border:0';
+    ifr.style.cssText = 'position:fixed;left:-12000px;top:0;width:1100px;height:800px;border:0';
     document.body.appendChild(ifr);
     const oldTarget = pf.target;
     const loaded = new Promise(r => { ifr.onload = r; });
@@ -135,32 +144,39 @@
     await Promise.race([loaded, new Promise(r => setTimeout(r, 20000))]);
     pf.target = oldTarget;
     const d = ifr.contentDocument;
-    if (!d || !d.body) { ifr.remove(); return null; }
-    status('写真を読み込んでいます…');
-    await Promise.all([...d.images].map(img => img.complete ? 0 : new Promise(r => { img.onload = img.onerror = r; setTimeout(r, 8000); })));
-    // 上部の「掲載プレビュー」帯は消す
-    [...d.querySelectorAll('header, .p-preview__header, .l-header')].forEach(e => e.remove());
-    [...d.querySelectorAll('h1,h2,div')].filter(e => e.childElementCount === 0 && /^掲載プレビュー/.test(e.textContent.trim())).forEach(e => e.remove());
-    ifr.style.height = d.documentElement.scrollHeight + 'px';
-    await new Promise(r => setTimeout(r, 500));
-    status('PDFを組み立てています…');
-    const canvas = await html2canvas(d.body, { scale: 1.6, useCORS: true, backgroundColor: '#ffffff', windowWidth: 1100 });
+    if (!d || !d.querySelector('.p-detail_head_title')) { ifr.remove(); return null; }
+    const txt = e => (e ? e.innerText || e.textContent : '').replace(/\u00a0/g, ' ').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+    const data = {
+      title: txt(d.querySelector('.p-detail_head_title')),
+      company: txt(d.querySelector('.p-detail_head_company')),
+      tags: [...d.querySelectorAll('.p-detail_head_tag li')].map(txt).filter(Boolean),
+      photos: [], sections: []
+    };
+    const seen = new Set();
+    d.querySelectorAll('h2.p-detail_title, dt.p-detail_title, dt.p-detail_table_title').forEach(h => {
+      const flex = h.closest('.p-detail_title_flex');
+      const title = txt(flex || h).replace(/\s*\n\s*/g, ' ');
+      if (!title || title === '特徴' || seen.has(title)) return;
+      seen.add(title);
+      let box;
+      if (h.tagName === 'DT') box = h.nextElementSibling && h.nextElementSibling.tagName === 'DD' ? h.nextElementSibling : h.closest('dl');
+      else if (flex) box = h.closest('section') || flex.parentElement;
+      else box = h.nextElementSibling || h.parentElement;
+      if (!box) return;
+      const c = box.cloneNode(true);
+      c.querySelectorAll('h3').forEach(x => { x.textContent = '\n【' + x.textContent.trim() + '】\n'; });
+      c.querySelectorAll('.p-detail_title_flex, dt.p-detail_title, h2, button, [class*="more_btn"], [class*="popModal"]').forEach(x => x.remove());
+      let body = txt(c);
+      if (body.indexOf(title) === 0) body = body.slice(title.length).trim();
+      if (body) data.sections.push({ title, body });
+    });
+    const srcs = [...new Set([...d.querySelectorAll('.p-detail_mainVisual_slider_item')].map(i => i.getAttribute('src')).filter(Boolean))];
     ifr.remove();
-    const { jsPDF } = window.jspdf;
-    const pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
-    const margin = 8, pw = 210 - margin * 2, ph = 297 - margin * 2;
-    const sliceH = Math.floor(canvas.width * ph / pw);
-    for (let y = 0, first = true; y < canvas.height; y += sliceH, first = false) {
-      const h = Math.min(sliceH, canvas.height - y);
-      const c = document.createElement('canvas');
-      c.width = canvas.width; c.height = h;
-      const ctx = c.getContext('2d');
-      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, h);
-      ctx.drawImage(canvas, 0, y, canvas.width, h, 0, 0, canvas.width, h);
-      if (!first) pdf.addPage();
-      pdf.addImage(c.toDataURL('image/jpeg', 0.85), 'JPEG', margin, margin, pw, h * pw / canvas.width);
+    for (let i = 0; i < srcs.length; i++) {
+      status('写真を取り込んでいます（' + (i + 1) + '/' + srcs.length + '）');
+      try { data.photos.push(await toDataUrl(new URL(srcs[i], location.origin).href)); } catch (e) { console.warn('[求人原稿PDF保存] 写真', e); }
     }
-    return pdf.output('datauristring').split(',')[1];
+    return data;
   }
 
   /* ---------- 画面 ---------- */
@@ -194,18 +210,18 @@
 
     btn.disabled = true; btn.textContent = '保存中…';
     show('PDFを作成しています（10〜30秒ほど）');
-    let pdfBase64 = null;
+    let kbx = null;
     if (isKbx) {
-      try { pdfBase64 = await kbxPreviewPdf(t => show(t)); }
+      try { kbx = await kbxPreviewData(t => show(t)); }
       catch (e) { console.error('[求人原稿PDF保存]', e); }
-      if (!pdfBase64) show('プレビューを取り込めなかったため、項目一覧の形で保存します');
+      show(kbx ? 'PDFを作成しています…' : 'プレビューを取り込めなかったため、項目一覧の形で保存します');
     }
 
     GM_xmlhttpRequest({
       method: 'POST',
       url: gasUrl,
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      data: JSON.stringify({ token, media: MEDIA, company: company.trim(), jobTitle: job.trim(), url: location.href, fields, pdfBase64 }),
+      data: JSON.stringify({ token, media: MEDIA, company: company.trim(), jobTitle: job.trim(), url: location.href, fields, kbx }),
       timeout: 120000,
       onload: r => {
         btn.disabled = false; btn.textContent = '📄 原稿をPDFでDrive保存';
