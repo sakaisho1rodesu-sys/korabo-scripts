@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         求人原稿PDF保存
 // @namespace    korabo
-// @version      1.7
+// @version      1.8
 // @updateURL    https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scripts/main/tampermonkey/job-posting-pdf.user.js
 // @downloadURL  https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scripts/main/tampermonkey/job-posting-pdf.user.js
 // @description  Indeed・求人ボックス・Airworkの原稿画面にボタンを出し、原稿をPDFでDriveに保存。保存後は「フォルダを開く」「PDFを開く」ボタンを表示
@@ -176,6 +176,16 @@
       if (body.indexOf(title) === 0) body = body.slice(title.length).trim();
       if (body) data.sections.push({ title, body });
     });
+    // 職場の雰囲気・仕事のスタイル・活かせる持ち味（目盛りのどこが選ばれているか）
+    const moodNames = ['職場の雰囲気', '仕事のスタイル', '活かせる持ち味'];
+    data.mood = [...d.querySelectorAll('ul.p-detail-mood_list')].map((u, i) => ({
+      group: moodNames[i] || '',
+      rows: [...u.querySelectorAll('li.p-detail-mood_list_in')].map(li => {
+        const t = [...li.querySelectorAll('.p-detail-mood_text')].map(x => x.textContent.trim());
+        const g = [...li.querySelectorAll('.p-detail-mood_graph_in')];
+        return { l: t[0] || '', r: t[1] || '', n: g.length, pos: g.findIndex(x => x.classList.contains('is-active')) + 1 };
+      }).filter(r => r.n && r.pos > 0)
+    })).filter(m => m.rows.length);
     const srcs = [...new Set([...d.querySelectorAll('.p-detail_mainVisual_slider_item')].map(i => i.getAttribute('src')).filter(Boolean))];
     ifr.remove();
     for (let i = 0; i < srcs.length; i++) {
@@ -206,8 +216,16 @@
       ? [...e.children].map(txt).filter(Boolean).join('、') : txt(e);
     const data = { title: txt(d.querySelector('h1')), company: awCompany(d), tags: [], photos: [], sections: [] };
     let cur = null;
-    d.querySelectorAll('h2.theme-color, h3.title, dt').forEach(h => {
+    d.querySelectorAll('h2.theme-color, h3.title, dt, .tag-group').forEach(h => {
       if (h.tagName === 'H2') { cur = { title: txt(h), items: [] }; data.sections.push(cur); return; }
+      if (h.classList.contains('tag-group')) {      // 見出し直下のタグ（例：勤務時間「月平均残業時間20時間以内」）
+        const prev = h.previousElementSibling;
+        if (cur && prev && prev.querySelector && prev.querySelector('h2.theme-color')) {
+          const t = [...h.children].map(txt).filter(Boolean).join('、');
+          if (t) cur.items.push({ label: 'ポイント', body: t });
+        }
+        return;
+      }
       const label = txt(h);
       const v = h.nextElementSibling;
       if (!v) return;

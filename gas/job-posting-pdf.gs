@@ -1,5 +1,6 @@
 /**
  * 求人原稿PDF保存（GAS）— Airwork レポートと同じプロジェクトに置くファイル
+ * Ver1.7  2026-12-05  求人ボックスの「職場の雰囲気・仕事のスタイル・活かせる持ち味」を目盛り付きで載せる
  * Ver1.6  2026-12-04  写真は元の大きさ以上に引き伸ばさない（Airworkの粗さ対策）。冒頭に給与・勤務地・雇用形態の要約を出す
  * Ver1.5  2026-12-04  Airworkも掲載ページ風レイアウトに対応（見出しの中に「項目名｜内容」の表）
  * Ver1.4  2026-12-04  求人ボックスは掲載ページに近いレイアウト（写真・特徴タグ・各項目）で、文字が選べるPDFを作る
@@ -157,6 +158,17 @@ function buildKbxHtml_(k, media, company, job, ver) {
       ${inner}
     </div>`;
   }).join('');
+  // 職場の雰囲気など（左の言葉・目盛り・右の言葉）
+  const mood = (k.mood || []).length ? `
+    <div style="margin-top:14px">
+      <div style="font-size:12pt;font-weight:bold;color:#2b5d4f;border-left:4px solid #2b5d4f;padding-left:8px;margin-bottom:6px">職場について</div>
+      ${k.mood.map(m => `<div style="font-weight:bold;font-size:10pt;margin:8px 0 4px">${esc_(m.group)}</div>
+      <table style="width:100%;border-collapse:collapse;font-size:9.5pt">${m.rows.map(r => `<tr>
+        <td style="width:32%;text-align:right;padding:3px 6px">${esc_(r.l)}</td>
+        <td style="width:36%;text-align:center;padding:3px 0;white-space:nowrap">${Array.from({ length: r.n }, (_, i) =>
+          `<span style="display:inline-block;width:22px;height:12px;margin:0 2px;border:1px solid #2b5d4f;background:${i + 1 === r.pos ? '#2b5d4f' : '#fff'}"></span>`).join('')}</td>
+        <td style="width:32%;text-align:left;padding:3px 6px">${esc_(r.r)}</td></tr>`).join('')}</table>`).join('')}
+    </div>` : '';
   return `<html><head><meta charset="utf-8"></head><body style="font-family:sans-serif;color:#222;margin:0">
     <div style="border-bottom:2px solid #2b5d4f;padding-bottom:6px;margin-bottom:10px">
       <div style="font-size:13pt;font-weight:bold">${esc_(company)} 御中</div>
@@ -168,6 +180,7 @@ function buildKbxHtml_(k, media, company, job, ver) {
     ${summary}
     ${grid}
     ${secs}
+    ${mood}
     <div style="margin-top:16px;color:#777;font-size:8.5pt">株式会社こらぼ</div>
   </body></html>`;
 }
