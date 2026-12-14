@@ -1,5 +1,6 @@
 /**
  * 求人原稿PDF保存（GAS）— Airwork レポートと同じプロジェクトに置くファイル
+ * Ver2.1  2026-12-14  スキル・経験・資格などのタグを、画面と同じく四角で囲んで表示
  * Ver2.0  2026-12-05  掲載ページと同じく「応募画面へ進む」「お気に入り」ボタンを冒頭と末尾に表示（見た目のみ）
  * Ver1.9  2026-12-05  勤務地に地図（Google マップの静止画像＋リンク）を入れる。職場の雰囲気を会社情報・選考の前へ
  * Ver1.8  2026-12-05  職場の雰囲気の目盛りを●○の文字で表示（PDF変換で塗りが消えるため）
@@ -168,7 +169,7 @@ function buildKbxHtml_(k, media, company, job, ver) {
     const inner = s.items
       ? `<table style="width:100%;border-collapse:collapse;font-size:10pt">` + s.items.map(it =>
           `<tr><th style="width:22%;background:#eef3f1;text-align:left;vertical-align:top;padding:6px;border:1px solid #d5ddd9;font-weight:bold">${esc_(it.label)}</th>` +
-          `<td style="padding:6px;border:1px solid #d5ddd9;vertical-align:top;line-height:1.7">${br(it.body)}</td></tr>`).join('') + `</table>`
+          `<td style="padding:6px;border:1px solid #d5ddd9;vertical-align:top;line-height:1.7">${it.tags && it.tags.length ? it.tags.map(t => `<span style="display:inline-block;border:1px solid #bbb;background:#f3f0ea;border-radius:4px;padding:1px 7px;margin:2px 4px 2px 0;font-size:9pt">${esc_(t)}</span>`).join('') : br(it.body)}</td></tr>`).join('') + `</table>`
       : `<div style="font-size:10pt;line-height:1.7">${br(s.body || '')}</div>`;
     return `
     <div style="margin-top:14px">
