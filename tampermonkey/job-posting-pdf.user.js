@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         求人原稿PDF保存
 // @namespace    korabo
-// @version      2.7
+// @version      2.8
 // @updateURL    https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scripts/main/tampermonkey/job-posting-pdf.user.js
 // @downloadURL  https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scripts/main/tampermonkey/job-posting-pdf.user.js
 // @description  Indeed・求人ボックス・Airworkの原稿画面にボタンを出し、原稿をPDFでDriveに保存。保存後は「フォルダを開く」「PDFを開く」ボタンを表示
@@ -250,7 +250,10 @@
       const v = h.nextElementSibling;
       if (!v) return;
       if (label === '特徴' && v.classList.contains('tag-group')) { data.tags = [...v.children].map(txt).filter(Boolean); return; }
-      const body = h.tagName === 'DT' ? txt(v) : list(v);
+      // スキル・経験・資格などのタグ並びは「、」区切りの1行にする
+      const leaves = [...v.querySelectorAll('*')].filter(e => !e.children.length && txt(e)).map(txt);
+      const isTags = ['スキル', '経験', '資格'].includes(label) || (leaves.length >= 4 && leaves.every(t => t.length <= 30 && !/\n/.test(t)) && v.querySelectorAll('br').length === 0 && !/[。]/.test(txt(v)));
+      const body = isTags && leaves.length ? [...new Set(leaves)].join('、') : h.tagName === 'DT' ? txt(v) : list(v);
       if (!body) return;
       if (!cur) { cur = { title: '', items: [] }; data.sections.push(cur); }
       cur.items.push({ label, body });
