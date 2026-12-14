@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         求人原稿PDF保存
 // @namespace    korabo
-// @version      2.1
+// @version      2.2
 // @updateURL    https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scripts/main/tampermonkey/job-posting-pdf.user.js
 // @downloadURL  https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scripts/main/tampermonkey/job-posting-pdf.user.js
 // @description  Indeed・求人ボックス・Airworkの原稿画面にボタンを出し、原稿をPDFでDriveに保存。保存後は「フォルダを開く」「PDFを開く」ボタンを表示
@@ -236,6 +236,20 @@
       cur.items.push({ label, body });
     });
     data.sections = data.sections.filter(s => s.items.length);
+    // 上の読み取りで拾えなかった項目（例：求める人物像）を見出し名から補う
+    const have = new Set(data.sections.flatMap(s => [s.title, ...s.items.map(i => i.label)]));
+    ['求める人物像', '求める人材', '歓迎する人物像', 'こんな方を歓迎', '応募資格', '歓迎条件'].forEach(name => {
+      if ([...have].some(h => h && h.includes(name))) return;
+      const hits = [...d.querySelectorAll('h2,h3,h4,h5,dt,th,p,div,span')].filter(e => txt(e).replace(/\s/g, '') === name);
+      const el = hits[hits.length - 1];
+      if (!el) return;
+      let n = el;
+      while (n && n !== d.body && !(n.nextElementSibling && txt(n.nextElementSibling))) n = n.parentElement;
+      const body = n && n !== d.body ? txt(n.nextElementSibling) : '';
+      if (!body) return;
+      data.sections.push({ title: name, items: [{ label: name, body }] });
+      have.add(name);
+    });
     // スライドの写真だけ（下に並ぶ小さなサムネイルは除く）。同じ写真は1回だけ
     const srcs = [...new Set([...d.querySelectorAll('.hooper-slide img')]
       .filter(i => /cdn\.arwrk\.net\/images/.test(i.src) && (i.naturalWidth || 999) >= 200)
