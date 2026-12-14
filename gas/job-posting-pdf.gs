@@ -1,7 +1,8 @@
 /**
  * 求人原稿PDF保存（GAS）— Airwork レポートと同じプロジェクトに置くファイル
- * Ver2.2  2026-12-14  見出し直下のタグ（職場環境など）は項目名なしで、見出しのすぐ下に並べる
- * Ver2.1  2026-12-14  スキル・経験・資格などのタグを、画面と同じく四角で囲んで表示
+ * Ver2.3  2026-12-14  「※選択式のタグです」の注記を外す。見出し直下のタグ（職場環境など）は項目名なしで見出しのすぐ下に並べる
+ * Ver2.2  2026-12-11  「ポイント」など選択式のタグを、文章ではなく枠つきのタグで表示する（Airwork）
+ * Ver2.1  2026-12-10  PDFの末尾に出ていた「株式会社こらぼ」の表記を外した（Airwork・求人ボックスとも）
  * Ver2.0  2026-12-05  掲載ページと同じく「応募画面へ進む」「お気に入り」ボタンを冒頭と末尾に表示（見た目のみ）
  * Ver1.9  2026-12-05  勤務地に地図（Google マップの静止画像＋リンク）を入れる。職場の雰囲気を会社情報・選考の前へ
  * Ver1.8  2026-12-05  職場の雰囲気の目盛りを●○の文字で表示（PDF変換で塗りが消えるため）
@@ -115,7 +116,6 @@ function buildHtml_(p, media, company, job, ver) {
       <h1>${esc_(job)}</h1>
     </div>
     <table>${rows}</table>
-    <div class="foot">株式会社こらぼ</div>
   </body></html>`;
 }
 
@@ -166,12 +166,14 @@ function buildKbxHtml_(k, media, company, job, ver) {
   const addrOf = s => s.items
     ? ((s.items.find(it => it.label === '住所') || {}).body || '').replace(/〒?\s*\d{3}-?\d{4}\s*/, '').split('\n').filter(Boolean).join('')
     : String(s.body || '').split('\n').filter(Boolean)[0] || '';
+  // 「ポイント」など、選択式のタグは、文章ではなくタグの形（枠つき）で見せる
+  const chips = arr => arr.map(t => `<span style="display:inline-block;border:1px solid #2b5d4f;background:#e8f2ee;color:#1f4a3d;border-radius:10px;padding:1px 9px;margin:2px 4px 2px 0;font-size:9pt">${esc_(t)}</span>`).join('');
   const secList = (k.sections || []).map(s => {
     const inner = s.items
       ? `<table style="width:100%;border-collapse:collapse;font-size:10pt">` + s.items.map(it => (!it.label && it.tags && it.tags.length)
-          ? `<tr><td colspan="2" style="padding:4px 0 8px;border:none">${it.tags.map(t => `<span style="display:inline-block;border:1px solid #bbb;background:#f3f0ea;border-radius:4px;padding:1px 7px;margin:2px 4px 2px 0;font-size:9pt">${esc_(t)}</span>`).join('')}</td></tr>` :
+          ? `<tr><td colspan="2" style="padding:4px 0 8px;border:none">${chips(it.tags)}</td></tr>` :
           `<tr><th style="width:22%;background:#eef3f1;text-align:left;vertical-align:top;padding:6px;border:1px solid #d5ddd9;font-weight:bold">${esc_(it.label)}</th>` +
-          `<td style="padding:6px;border:1px solid #d5ddd9;vertical-align:top;line-height:1.7">${it.tags && it.tags.length ? it.tags.map(t => `<span style="display:inline-block;border:1px solid #bbb;background:#f3f0ea;border-radius:4px;padding:1px 7px;margin:2px 4px 2px 0;font-size:9pt">${esc_(t)}</span>`).join('') : br(it.body)}</td></tr>`).join('') + `</table>`
+          `<td style="padding:6px;border:1px solid #d5ddd9;vertical-align:top;line-height:1.7">${it.tags && it.tags.length ? chips(it.tags) : br(it.body)}</td></tr>`).join('') + `</table>`
       : `<div style="font-size:10pt;line-height:1.7">${br(s.body || '')}</div>`;
     return `
     <div style="margin-top:14px">
@@ -214,7 +216,6 @@ function buildKbxHtml_(k, media, company, job, ver) {
     ${grid}
     ${secs}
     ${btns}
-    <div style="margin-top:16px;color:#777;font-size:8.5pt">株式会社こらぼ</div>
   </body></html>`;
 }
 
