@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         求人原稿PDF保存
 // @namespace    korabo
-// @version      2.6
+// @version      2.7
 // @updateURL    https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scripts/main/tampermonkey/job-posting-pdf.user.js
 // @downloadURL  https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scripts/main/tampermonkey/job-posting-pdf.user.js
 // @description  Indeed・求人ボックス・Airworkの原稿画面にボタンを出し、原稿をPDFでDriveに保存。保存後は「フォルダを開く」「PDFを開く」ボタンを表示
@@ -233,7 +233,7 @@
         d.body.appendChild(k); k.style.cssText = 'position:absolute;left:-9999px;width:800px;white-space:pre-wrap';
         let free = txt(k);
         // 改行が取れなかったときは、【】＜＞の見出しと「・」の箇条で行を分ける
-        if (free && !/\n/.test(free)) free = free.replace(/\s*([【＜])/g, '\n\n$1').replace(/([】＞])\s*/g, '$1\n').replace(/\s+・/g, '\n・').trim();
+        if (free) free = free.replace(/\s*([【＜])/g, '\n\n$1').replace(/([】＞])\s*/g, '$1\n').replace(/\s+・/g, '\n・').replace(/\n{3,}/g, '\n\n').trim();
         k.remove();
         if (free) cur.items.push({ label: cur.title, body: free });
         return;
