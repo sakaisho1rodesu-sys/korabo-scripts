@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         求人原稿PDF保存
 // @namespace    korabo
-// @version      2.3
+// @version      2.4
 // @updateURL    https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scripts/main/tampermonkey/job-posting-pdf.user.js
 // @downloadURL  https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scripts/main/tampermonkey/job-posting-pdf.user.js
 // @description  Indeed・求人ボックス・Airworkの原稿画面にボタンを出し、原稿をPDFでDriveに保存。保存後は「フォルダを開く」「PDFを開く」ボタンを表示
@@ -220,12 +220,19 @@
       if (h.tagName === 'H2') {
         cur = { title: txt(h), items: [] }; data.sections.push(cur);
         // 見出し直下の、項目名のない本文（例：求める人材の「■必須条件…」）を拾う
-        let c = h;
-        while (c.parentElement && c.parentElement !== d.body && c.parentElement.querySelectorAll('h2.theme-color').length === 1) c = c.parentElement;
-        const k = c.cloneNode(true);
+        // 次の見出しまでの範囲を切り出す（入れ子でも平らな並びでも同じに扱える）
+        const hs = [...d.querySelectorAll('h2.theme-color')];
+        const nx = hs[hs.indexOf(h) + 1];
+        const rg = d.createRange();
+        rg.setStartAfter(h);
+        if (nx) rg.setEndBefore(nx); else rg.setEndAfter(h.parentElement.lastChild);
+        const k = d.createElement('div');
+        k.appendChild(rg.cloneContents());
         k.querySelectorAll('h3.title').forEach(x => { if (x.nextElementSibling) x.nextElementSibling.remove(); });
-        k.querySelectorAll('h2, dl, dt, dd, .tag-group, h3.title, a, button, img, script, style').forEach(x => x.remove());
+        k.querySelectorAll('h2, dl, dt, dd, .tag-group, h3.title, a, button, img, script, style, iframe').forEach(x => x.remove());
+        d.body.appendChild(k); k.style.cssText = 'position:absolute;left:-9999px;width:800px';
         const free = txt(k);
+        k.remove();
         if (free) cur.items.push({ label: cur.title, body: free });
         return;
       }
