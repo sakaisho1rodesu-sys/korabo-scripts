@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         求人原稿PDF保存
 // @namespace    korabo
-// @version      2.2
+// @version      2.3
 // @updateURL    https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scripts/main/tampermonkey/job-posting-pdf.user.js
 // @downloadURL  https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scripts/main/tampermonkey/job-posting-pdf.user.js
 // @description  Indeed・求人ボックス・Airworkの原稿画面にボタンを出し、原稿をPDFでDriveに保存。保存後は「フォルダを開く」「PDFを開く」ボタンを表示
@@ -217,7 +217,18 @@
     const data = { title: txt(d.querySelector('h1')), company: awCompany(d), tags: [], photos: [], sections: [] };
     let cur = null;
     d.querySelectorAll('h2.theme-color, h3.title, dt, .tag-group').forEach(h => {
-      if (h.tagName === 'H2') { cur = { title: txt(h), items: [] }; data.sections.push(cur); return; }
+      if (h.tagName === 'H2') {
+        cur = { title: txt(h), items: [] }; data.sections.push(cur);
+        // 見出し直下の、項目名のない本文（例：求める人材の「■必須条件…」）を拾う
+        let c = h;
+        while (c.parentElement && c.parentElement !== d.body && c.parentElement.querySelectorAll('h2.theme-color').length === 1) c = c.parentElement;
+        const k = c.cloneNode(true);
+        k.querySelectorAll('h3.title').forEach(x => { if (x.nextElementSibling) x.nextElementSibling.remove(); });
+        k.querySelectorAll('h2, dl, dt, dd, .tag-group, h3.title, a, button, img, script, style').forEach(x => x.remove());
+        const free = txt(k);
+        if (free) cur.items.push({ label: cur.title, body: free });
+        return;
+      }
       if (h.classList.contains('tag-group')) {      // 見出し直下のタグ（例：勤務時間「月平均残業時間20時間以内」）
         const prev = h.previousElementSibling;
         if (cur && prev && prev.querySelector && prev.querySelector('h2.theme-color')) {
