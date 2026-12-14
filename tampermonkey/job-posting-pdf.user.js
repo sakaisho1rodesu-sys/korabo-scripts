@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         求人原稿PDF保存
 // @namespace    korabo
-// @version      2.8
+// @version      2.9
 // @updateURL    https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scripts/main/tampermonkey/job-posting-pdf.user.js
 // @downloadURL  https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scripts/main/tampermonkey/job-posting-pdf.user.js
 // @description  Indeed・求人ボックス・Airworkの原稿画面にボタンを出し、原稿をPDFでDriveに保存。保存後は「フォルダを開く」「PDFを開く」ボタンを表示
@@ -216,7 +216,7 @@
       ? [...e.children].map(txt).filter(Boolean).join('、') : txt(e);
     const data = { title: txt(d.querySelector('h1')), company: awCompany(d), tags: [], photos: [], sections: [] };
     let cur = null;
-    d.querySelectorAll('h2.theme-color, h3.title, dt, .tag-group').forEach(h => {
+    d.querySelectorAll('h2.theme-color, h3.title, dt, .tag-group').forEach(h => { try {
       if (h.tagName === 'H2') {
         cur = { title: txt(h), items: [] }; data.sections.push(cur);
         // 見出し直下の、項目名のない本文（例：求める人材の「■必須条件…」）を拾う
@@ -257,7 +257,7 @@
       if (!body) return;
       if (!cur) { cur = { title: '', items: [] }; data.sections.push(cur); }
       cur.items.push({ label, body });
-    });
+    } catch (e) { console.warn('[求人原稿PDF保存] 項目', e); } });
     data.sections = data.sections.filter(s => s.items.length);
     // 上の読み取りで拾えなかった項目（例：求める人物像）を見出し名から補う
     const have = new Set(data.sections.flatMap(s => [s.title, ...s.items.map(i => i.label)]));
@@ -307,6 +307,7 @@
     const fields = collect();
     const isKbx = MEDIA === 'kyujinbox' && !!kbxPreviewForm();
     const aw = MEDIA === 'Airwork' ? awDoc() : null;
+    if (MEDIA === 'Airwork' && !aw) { show('⚠ プレビューの原稿が読み込めていません。「求人内容」タブで原稿が表示されてから、もう一度押してください'); return; }
     const job = prompt('職種名（フォルダ名・ファイル名に使います）', (isKbx && inputAfter('求人タイトル（職種）')) || (aw && awJob(aw)) || pick(fields, JOB_KEYS));
     if (job === null) return;
     const coKey = 'company_' + location.pathname.split('/').slice(0, 3).join('/');
@@ -319,7 +320,7 @@
     let kbx = null;
     if (isKbx || aw) {
       try { kbx = isKbx ? await kbxPreviewData(t => show(t)) : await awPreviewData(t => show(t)); }
-      catch (e) { console.error('[求人原稿PDF保存]', e); }
+      catch (e) { console.error('[求人原稿PDF保存]', e); show('⚠ 読み取りエラー：' + e.message); await new Promise(r => setTimeout(r, 4000)); }
       show(kbx ? 'PDFを作成しています…' : 'プレビューを取り込めなかったため、項目一覧の形で保存します');
     }
 
