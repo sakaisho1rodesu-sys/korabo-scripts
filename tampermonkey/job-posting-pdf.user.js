@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         求人原稿PDF保存
 // @namespace    korabo
-// @version      3.3
+// @version      3.4
 // @updateURL    https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scripts/main/tampermonkey/job-posting-pdf.user.js
 // @downloadURL  https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scripts/main/tampermonkey/job-posting-pdf.user.js
 // @description  Indeed・求人ボックス・Airworkの原稿画面にボタンを出し、原稿をPDFでDriveに保存。保存後は「フォルダを開く」「PDFを開く」ボタンを表示
@@ -291,7 +291,7 @@
   btn.textContent = '📄 原稿をPDFでDrive保存';
   btn.style.cssText = 'background:#2b5d4f;color:#fff;border:0;border-radius:8px;padding:10px 14px;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.25)';
   const msg = document.createElement('div');
-  msg.style.cssText = 'background:#fff;border:1px solid #ccc;border-radius:8px;padding:8px 10px;max-width:300px;display:none;box-shadow:0 2px 6px rgba(0,0,0,.15)';
+  msg.style.cssText = 'background:#fff;border:1px solid #ccc;border-radius:8px;padding:6px 8px;max-width:280px;display:none;box-shadow:0 2px 6px rgba(0,0,0,.15)';
   box.append(msg, btn);
 
   btn.addEventListener('contextmenu', e => { e.preventDefault(); if (confirm('GASのURL・合言葉の設定を消しますか？')) resetSettings(); });
@@ -334,10 +334,18 @@
         btn.disabled = false; btn.textContent = '📄 原稿をPDFでDrive保存';
         let res; try { res = JSON.parse(r.responseText); } catch (e) { res = { ok: false, error: '応答を読めませんでした（GASのアクセス権が「全員」か確認）' }; }
         if (!res.ok) { show('⚠ 保存できませんでした<br>' + (res.error || res.message || ('HTTP ' + r.status + '：' + String(r.responseText).slice(0, 200)))); return; }
-        const link = 'display:block;margin-top:6px;padding:8px 10px;border-radius:6px;text-align:center;text-decoration:none;font-weight:bold;';
-        show(`✓ 保存しました<br><span style="font-size:12px">${res.fileName}</span>` +
-          `<a href="${res.folderUrl}" target="_blank" rel="noopener" style="${link}background:#2b5d4f;color:#fff">📁 保存先フォルダを開く</a>` +
-          `<a href="${res.fileUrl}" target="_blank" rel="noopener" style="${link}background:#fff;color:#2b5d4f;border:1px solid #2b5d4f">📄 PDFを開く</a>`);
+        const b = 'flex:1;padding:6px 4px;border-radius:6px;text-align:center;text-decoration:none;font-weight:bold;font-size:12px;cursor:pointer;white-space:nowrap;';
+        show(`✓ 保存しました<br><span style="font-size:11px">${res.fileName}</span>` +
+          `<div style="display:flex;gap:4px;margin-top:6px">` +
+          `<a href="${res.folderUrl}" target="_blank" rel="noopener" style="${b}background:#2b5d4f;color:#fff">📁 フォルダ</a>` +
+          `<a href="${res.fileUrl}" target="_blank" rel="noopener" style="${b}background:#fff;color:#2b5d4f;border:1px solid #2b5d4f">📄 PDF</a>` +
+          `<a data-copy="1" style="${b}background:#fff;color:#2b5d4f;border:1px solid #2b5d4f">🔗 リンクコピー</a></div>`);
+        const cp = msg.querySelector('[data-copy]');
+        cp.addEventListener('click', () => {
+          GM_setClipboard(res.folderUrl, 'text');
+          cp.textContent = '✓ コピー済み';
+          setTimeout(() => { cp.textContent = '🔗 リンクコピー'; }, 2000);
+        });
       },
       ontimeout: () => { btn.disabled = false; btn.textContent = '📄 原稿をPDFでDrive保存'; show('⚠ GASの応答がありません（2分）'); },
       onerror: () => { btn.disabled = false; btn.textContent = '📄 原稿をPDFでDrive保存'; show('⚠ GASに接続できませんでした'); }
