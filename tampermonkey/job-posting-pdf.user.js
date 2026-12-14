@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         求人原稿PDF保存
 // @namespace    korabo
-// @version      3.0
+// @version      3.1
 // @updateURL    https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scripts/main/tampermonkey/job-posting-pdf.user.js
 // @downloadURL  https://raw.githubusercontent.com/sakaisho1rodesu-sys/korabo-scripts/main/tampermonkey/job-posting-pdf.user.js
 // @description  Indeed・求人ボックス・Airworkの原稿画面にボタンを出し、原稿をPDFでDriveに保存。保存後は「フォルダを開く」「PDFを開く」ボタンを表示
@@ -242,7 +242,7 @@
         const prev = h.previousElementSibling;
         if (cur && prev && prev.querySelector && prev.querySelector('h2.theme-color')) {
           const t = [...h.children].map(txt).filter(Boolean).join('、');
-          if (t) cur.items.push({ label: 'ポイント', body: t });
+          if (t) cur.items.push({ label: 'ポイント', body: t, tags: [...h.children].map(txt).filter(Boolean) });
         }
         return;
       }
