@@ -1,5 +1,6 @@
 /**
  * 求人原稿PDF保存（GAS）— Airwork レポートと同じプロジェクトに置くファイル
+ * Ver2.4  2026-12-15  保存のたびに、同じ求人の古いPDFは最新と1つ前の2本だけ残し、それより前をゴミ箱へ移す
  * Ver2.3  2026-12-14  「※選択式のタグです」の注記を外す。見出し直下のタグ（職場環境など）は項目名なしで見出しのすぐ下に並べる
  * Ver2.2  2026-12-11  「ポイント」など選択式のタグを、文章ではなく枠つきのタグで表示する（Airwork）
  * Ver2.1  2026-12-10  PDFの末尾に出ていた「株式会社こらぼ」の表記を外した（Airwork・求人ボックスとも）
@@ -59,6 +60,7 @@ function savePdf_(p) {
       pdf = Utilities.newBlob(html, 'text/html', 'tmp.html').getAs('application/pdf').setName(fileName);
     }
     const file = jobFolder.createFile(pdf);
+    trimOld_(jobFolder, `${media}_${job}_`, 2);
 
     if (props.getProperty('SHARE_LINK') === 'true') {
       jobFolder.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
@@ -81,6 +83,19 @@ function findOrCreate_(parent, key, newName, exact) {
 }
 
 /** 同じ職種のPDFを数えて次の版数を返す */
+// 同じ求人のPDFを版数の新しい順に並べ、keep 本より前をゴミ箱へ（30日間は戻せる）
+function trimOld_(folder, prefix, keep) {
+  try {
+    const list = [];
+    const it = folder.getFilesByType(MimeType.PDF);
+    while (it.hasNext()) {
+      const f = it.next(), n = f.getName(), m = n.match(/ver(\d+)/);
+      if (n.indexOf(prefix) === 0 && m) list.push({ f, v: Number(m[1]) });
+    }
+    list.sort((a, b) => b.v - a.v).slice(keep).forEach(x => x.f.setTrashed(true));
+  } catch (e) { console.warn('古いPDFの整理に失敗', e); }
+}
+
 function nextVer_(folder, prefix) {
   let max = 0;
   const it = folder.getFiles();
